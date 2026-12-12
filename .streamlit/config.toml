@@ -1,0 +1,6 @@
+[server]
+# CVs are small documents: reject uploads larger than 5 MB (Streamlit default is 200 MB)
+maxUploadSize = 5
+
+[browser]
+gatherUsageStats = false
