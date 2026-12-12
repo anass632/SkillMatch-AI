@@ -89,7 +89,7 @@ class AppWithSampleCvTests(unittest.TestCase):
     def test_dashboard_kpis(self):
         metrics = {m.label: m.value for m in self.app.metric}
         self.assertEqual(metrics["Total Job Offers"], "210")
-        self.assertEqual(metrics["Best Match"], "34.52%")
+        self.assertEqual(metrics["Best Match"], "36.38%")
         self.assertEqual(metrics["Skill Coverage"], "47.62%")
 
     def test_top_10_table(self):
@@ -115,6 +115,18 @@ class AppWithSampleCvTests(unittest.TestCase):
         self.app.sidebar.selectbox[0].select("All").run()
         self.app.sidebar.selectbox[1].select("All").run()
         self.assertEqual(len(self.app.exception), 0)
+
+    def test_download_buttons(self):
+        labels = [b.label for b in self.app.get("download_button")]
+        self.assertIn("📥 Download Recommendations CSV", labels)
+        self.assertIn("📥 Download PDF Report", labels)
+
+    def test_app_writes_nothing_to_data_folder(self):
+        processed = PROJECT_ROOT / "data" / "processed"
+        before = {p.name: p.stat().st_mtime for p in processed.iterdir()}
+        self.app.run()
+        after = {p.name: p.stat().st_mtime for p in processed.iterdir()}
+        self.assertEqual(before, after)
 
     def test_job_details_selection(self):
         self.app.selectbox[0].select(191).run()

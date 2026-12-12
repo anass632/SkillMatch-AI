@@ -7,7 +7,7 @@ from pathlib import Path
 import pandas as pd
 
 import tests.helpers  # noqa: F401  (adds project root to sys.path)
-from src.config import REQUIRED_JOB_COLUMNS
+from src.config import JOBS_DATA_PATH, REQUIRED_JOB_COLUMNS
 from src.data_loader import DatasetError, get_all_skills, load_jobs
 from src.skill_extraction import split_skills
 
@@ -59,6 +59,24 @@ class ProcessedDatasetTests(unittest.TestCase):
         dupes = self.df[self.df["job_desc"].duplicated(keep=False)]
         groups = sorted(sorted(ids) for ids in dupes.groupby("job_desc")["id"].apply(list))
         self.assertEqual(groups, KNOWN_DUPLICATE_DESCRIPTIONS)
+
+    def test_skill_name_variants_are_normalized(self):
+        skills = get_all_skills(self.df)
+        for variant in ("Ml", "Agent", "OpenAI API", "Anthropic /OpenAI SDKs",
+                        "Github", "Numpy", "HuggingFace", "APIs"):
+            self.assertNotIn(variant, skills)
+
+    def test_job_text_has_no_lemmatizer_artifacts(self):
+        tokens = set(" ".join(self.df["job_desc_final"]).split())
+        self.assertIn("pandas", tokens)
+        self.assertNotIn("panda", tokens)
+        self.assertNotIn("kera", tokens)
+
+    def test_processed_file_is_reproducible_from_raw(self):
+        from src.prepare_data import RAW_JOBS_PATH, clean_jobs
+        rebuilt = clean_jobs(pd.read_csv(RAW_JOBS_PATH))
+        stored = pd.read_csv(JOBS_DATA_PATH)
+        pd.testing.assert_frame_equal(rebuilt.reset_index(drop=True), stored, check_dtype=False)
 
     def test_all_skills_set(self):
         skills = get_all_skills(self.df)

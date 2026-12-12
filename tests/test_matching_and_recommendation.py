@@ -152,15 +152,18 @@ class SampleCvEndToEndTests(unittest.TestCase):
         cls.ranked = rank_jobs(preprocess_text(cv_text)[2], vectorizer, matrix, cls.jobs)
         cls.cv_skills = extract_cv_skills(cv_text, get_all_skills(cls.jobs))
 
-    def test_best_job_matches_notebook(self):
-        # notebooks/02_cv_matching.ipynb: best job 42, score 0.345170
+    # Reference values after the Phase 2 preprocessing fixes (protected
+    # technical terms, contact details removed). Before them, notebook 02
+    # gave job 42 at 0.345170 and top 10 [42, 191, 59, 190, 170, 135, 176,
+    # 100, 130, 174].
+    def test_best_job(self):
         self.assertEqual(self.ranked.iloc[0]["id"], 42)
-        self.assertAlmostEqual(self.ranked.iloc[0]["Similarity Score"], 0.345170, places=5)
+        self.assertAlmostEqual(self.ranked.iloc[0]["Similarity Score"], 0.363802, places=5)
 
-    def test_top_10_matches_notebook(self):
+    def test_top_10(self):
         self.assertEqual(
             self.ranked["id"].head(10).tolist(),
-            [42, 191, 59, 190, 170, 135, 176, 100, 130, 174],
+            [42, 191, 170, 59, 135, 190, 100, 174, 130, 111],
         )
 
     def test_detected_skills(self):

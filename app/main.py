@@ -7,6 +7,7 @@ Run with:  streamlit run app/main.py
 """
 
 import sys
+from functools import partial
 from pathlib import Path
 
 # Make the project root importable when launched via `streamlit run app/main.py`.
@@ -17,7 +18,7 @@ if str(PROJECT_ROOT) not in sys.path:
 import pandas as pd  # noqa: E402
 import streamlit as st  # noqa: E402
 
-from src.config import DATA_DIR, TOP_N_JOBS, TOP_N_RECOMMENDATIONS  # noqa: E402
+from src.config import TOP_N_JOBS, TOP_N_RECOMMENDATIONS  # noqa: E402
 from src.cv_parser import CVParsingError, extract_text_from_pdf  # noqa: E402
 from src.data_loader import DatasetError, get_all_skills, load_jobs  # noqa: E402
 from src.matching import ALL, build_tfidf, filter_jobs, rank_jobs  # noqa: E402
@@ -330,26 +331,25 @@ if cv_ready:
         st.progress(min(float(row["Demand (%)"]) / 100, 1.0))
 
     # ---------- Export CSV ----------
-    recommendations_path = DATA_DIR / "processed" / "app_skill_recommendations.csv"
-    recommendations_df.to_csv(recommendations_path, index=False)
-
+    # Nothing is written on the server: the file is generated for download only.
     st.divider()
     st.header("💾 Export Recommendations")
-    st.success("Recommendations saved successfully!")
-    st.write("Saved file:", str(recommendations_path))
     st.download_button(
         label="📥 Download Recommendations CSV",
         data=recommendations_df.to_csv(index=False),
         file_name="skill_recommendations.csv",
-        mime="text/csv"
+        mime="text/csv",
+        on_click="ignore"
     )
 
     # ---------- PDF report ----------
+    # The report is built only when the button is clicked (deferred callable).
     st.divider()
     st.header("📄 Download Analysis Report")
     st.download_button(
         label="📥 Download PDF Report",
-        data=generate_pdf_report(
+        data=partial(
+            generate_pdf_report,
             total_jobs=len(df_jobs),
             cv_skills=cv_skills,
             best_job=best_job,
@@ -359,6 +359,7 @@ if cv_ready:
         ),
         file_name="SkillMatch_AI_Report.pdf",
         mime="application/pdf",
+        on_click="ignore",
         width="stretch"
     )
 
