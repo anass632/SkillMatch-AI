@@ -7,7 +7,9 @@ from scipy.sparse import spmatrix
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 
-from src.config import TFIDF_MAX_FEATURES, TFIDF_NGRAM_RANGE
+from src.config import MATCH_WEIGHTS, TFIDF_MAX_FEATURES, TFIDF_NGRAM_RANGE
+from src.profile import level_fit
+from src.skill_extraction import has_skill, split_skills
 
 ALL = "All"
 
@@ -39,6 +41,50 @@ def rank_jobs(
     ranked["Similarity Score"] = scores
     # Stable sort keeps the dataset order for equal scores (deterministic).
     return ranked.sort_values(by="Similarity Score", ascending=False, kind="stable")
+
+
+def hybrid_rank(
+    ranked_jobs: pd.DataFrame,
+    cv_skills: Iterable[str],
+    candidate_level: str | None,
+    weights: dict[str, float] = MATCH_WEIGHTS,
+) -> pd.DataFrame:
+    """Re-rank jobs with a transparent weighted score.
+
+    Adds the columns (all in [0, 1]):
+      - Text Score:     TF-IDF similarity divided by the best similarity for
+                        this CV (1.0 = closest description).
+      - Skill Coverage: share of the job's required skills found in the CV.
+      - Level Fit:      1 same level, 0.5 adjacent, 0 two levels apart.
+      - Match Score:    weighted sum of the three, using ``weights``.
+
+    ``ranked_jobs`` must come from :func:`rank_jobs` (has 'Similarity Score').
+    """
+    jobs = ranked_jobs.copy()
+    best_similarity = jobs["Similarity Score"].max()
+    jobs["Text Score"] = (
+        jobs["Similarity Score"] / best_similarity if best_similarity > 0 else 0.0
+    )
+
+    cv_lower = {skill.lower() for skill in cv_skills}
+
+    def coverage(skills: str) -> float:
+        required = list(dict.fromkeys(split_skills(skills)))
+        if not required:
+            return 0.0
+        return sum(has_skill(skill, cv_lower) for skill in required) / len(required)
+
+    jobs["Skill Coverage"] = jobs["tech_skills"].apply(coverage)
+    jobs["Level Fit"] = jobs["type"].astype(str).apply(lambda t: level_fit(candidate_level, t))
+    jobs["Match Score"] = (
+        weights["text"] * jobs["Text Score"]
+        + weights["skills"] * jobs["Skill Coverage"]
+        + weights["level"] * jobs["Level Fit"]
+    )
+    # Ties broken by raw text similarity, then dataset order (stable sort).
+    return jobs.sort_values(
+        by=["Match Score", "Similarity Score"], ascending=False, kind="stable"
+    )
 
 
 def filter_jobs(

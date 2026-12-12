@@ -4,7 +4,7 @@ import re
 from collections.abc import Iterable
 from functools import lru_cache
 
-from src.config import SKILL_ALIASES
+from src.config import COMPOSITE_SKILLS, SKILL_ALIASES
 
 
 def split_skills(skills: str) -> list[str]:
@@ -38,11 +38,35 @@ def extract_cv_skills(
     cv_text: str,
     known_skills: Iterable[str],
     aliases: dict[str, str] = SKILL_ALIASES,
+    composites: dict[str, tuple[str, ...]] = COMPOSITE_SKILLS,
 ) -> list[str]:
-    """Return the sorted list of known skills (and alias targets) found in a CV."""
+    """Return the sorted list of skills found in a CV.
+
+    Searches the known dataset skills, the individual alternatives of
+    composite skills (e.g. "TensorFlow" for "TensorFlow/PyTorch") and the
+    alias table.
+    """
     search_text = normalize_for_search(cv_text)
-    found = {skill for skill in known_skills if skill_in_text(skill, search_text)}
+    candidates = set(known_skills)
+    for alternatives in composites.values():
+        candidates.update(alternatives)
+    found = {skill for skill in candidates if skill_in_text(skill, search_text)}
     for alias, canonical in aliases.items():
         if skill_in_text(alias, search_text):
             found.add(canonical)
     return sorted(found)
+
+
+def has_skill(
+    required_skill: str,
+    cv_skills_lower: set[str],
+    composites: dict[str, tuple[str, ...]] = COMPOSITE_SKILLS,
+) -> bool:
+    """True if the CV satisfies ``required_skill``.
+
+    A composite skill such as "AWS/Azure" is satisfied by either alternative.
+    ``cv_skills_lower`` must contain lowercased skill names.
+    """
+    if required_skill.lower() in cv_skills_lower:
+        return True
+    return any(alt.lower() in cv_skills_lower for alt in composites.get(required_skill, ()))

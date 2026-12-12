@@ -1,0 +1,20 @@
+Sara Ben Ali
+AI Intern candidate — final-year Computer Science student
+sara.benali@example.org | +216 11 222 333 | github.com/sara-demo
+
+SUMMARY
+Final-year engineering student looking for a 6-month internship in Generative AI.
+Built several LLM prototypes during university projects.
+
+EDUCATION
+Engineering degree in Computer Science, National School of Engineering (fictional), expected 2027
+
+SKILLS
+Python, LangChain, Hugging Face, Prompt Engineering, LLMs, RAG, Git, GitHub, SQL
+
+PROJECTS
+- Course assistant chatbot: retrieval-augmented generation over lecture PDFs with LangChain and a local vector store.
+- Fine-tuned a small Hugging Face model for sentiment classification of Arabic tweets.
+- Prompt engineering experiments comparing zero-shot and few-shot prompts.
+
+LANGUAGES: Arabic, French, English

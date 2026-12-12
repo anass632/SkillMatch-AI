@@ -1,0 +1,17 @@
+Youssef Trabelsi
+Data Science Student — seeking internship
+youssef.t@example.com | linkedin.com/in/youssef-demo
+
+PROFILE
+Third-year student in applied mathematics and data science. Curious, rigorous, team player.
+
+EDUCATION
+Bachelor in Data Science, Example University, 2024 – 2027 (expected)
+
+TECHNICAL SKILLS
+Python, Pandas, NumPy, Scikit-learn, SQL, Excel, PowerBI, Matplotlib, Data Cleaning, Feature Engineering
+
+ACADEMIC PROJECTS
+- Churn prediction: data cleaning with Pandas, feature engineering, logistic regression and random forest with Scikit-learn.
+- Sales dashboard in PowerBI connected to a SQL database.
+- Exploratory analysis of public transport data with NumPy and Matplotlib.

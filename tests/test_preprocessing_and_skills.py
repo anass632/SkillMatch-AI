@@ -79,7 +79,7 @@ class SkillExtractionTests(unittest.TestCase):
 
     def test_aliases(self):
         found = extract_cv_skills("Machine learning with TensorFlow and HuggingFace", [])
-        self.assertEqual(found, ["Hugging Face", "ML", "TensorFlow/PyTorch"])
+        self.assertEqual(found, ["Hugging Face", "ML", "TensorFlow"])
 
     def test_no_skills_and_empty_text(self):
         self.assertEqual(extract_cv_skills("I like cooking", self.KNOWN), [])

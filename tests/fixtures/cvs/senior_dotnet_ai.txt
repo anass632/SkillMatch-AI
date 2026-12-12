@@ -1,0 +1,16 @@
+Hela Ferchichi
+Senior Software Engineer — .NET & AI
+hela.f@example.com
+
+SUMMARY
+Senior engineer with 7 years of experience building enterprise applications in C# and .NET,
+now integrating machine learning and GenAI features into business software.
+
+EXPERIENCE
+Senior .NET Engineer — EnterpriseApps (fictional), 2019 – present
+- C# / .NET microservices on Azure; SQL Server databases.
+- Integrated Azure OpenAI for document understanding (GenAI).
+- Built ML.NET models for anomaly detection; collaborated with data scientists on Python ML pipelines.
+
+SKILLS
+C#, .NET, Azure, SQL, ML, GenAI, Python, API, Git, CI/CD

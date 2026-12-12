@@ -1,0 +1,18 @@
+Lina Haddad
+Junior Software Developer — AI-powered web applications
+lina.haddad@example.com | github.com/lina-demo
+
+ABOUT
+Developer with 2 years of experience building full stack web applications that integrate AI features.
+
+WORK EXPERIENCE
+Software Developer — WebCraft (fictional), 2024 – present
+- Built React front-ends and NodeJS / Django back-ends for client projects.
+- Integrated the OpenAI API to add summarization and chat features.
+- Wrote SQL queries and REST APIs; used Git and GitHub with code reviews.
+
+EDUCATION
+Bachelor in Software Engineering, Example Institute, 2024
+
+SKILLS
+Javascript, React, NodeJS, Python, Django, SQL, OpenAI, API, Git, GitHub, Full Stack

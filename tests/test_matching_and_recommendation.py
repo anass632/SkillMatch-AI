@@ -167,9 +167,11 @@ class SampleCvEndToEndTests(unittest.TestCase):
         )
 
     def test_detected_skills(self):
-        for skill in ("Python", "SQL", "LangChain", "Hugging Face", "ML", "TensorFlow/PyTorch"):
+        # "TensorFlow" is detected on its own (the CV does not mention PyTorch);
+        # it still satisfies a job's "TensorFlow/PyTorch" requirement.
+        for skill in ("Python", "SQL", "LangChain", "Hugging Face", "ML", "TensorFlow"):
             self.assertIn(skill, self.cv_skills)
-        for skill in ("R", "C", "Docker", "Kubernetes"):
+        for skill in ("R", "C", "Docker", "Kubernetes", "PyTorch", "TensorFlow/PyTorch"):
             self.assertNotIn(skill, self.cv_skills)
 
     def test_best_job_coverage(self):

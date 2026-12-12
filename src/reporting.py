@@ -30,8 +30,13 @@ def generate_pdf_report(
     skill_gap: SkillGap,
     top_jobs: pd.DataFrame,
     top_recommendations: pd.DataFrame,
+    score_column: str = "Similarity Score",
 ) -> bytes:
-    """Build the analysis report and return the PDF bytes."""
+    """Build the analysis report and return the PDF bytes.
+
+    ``score_column`` is the [0, 1] score shown as "Matching (%)"
+    ("Match Score" for the hybrid ranking, "Similarity Score" for TF-IDF only).
+    """
     buffer = BytesIO()
     document = SimpleDocTemplate(
         buffer,
@@ -69,7 +74,7 @@ def generate_pdf_report(
             ["Metric", "Result"],
             ["Total Job Offers", str(total_jobs)],
             ["Detected Skills", str(len(cv_skills))],
-            ["Best Match", f"{best_job['Similarity Score'] * 100:.2f}%"],
+            ["Best Match", f"{best_job[score_column] * 100:.2f}%"],
             ["Skill Coverage", f"{skill_gap.coverage:.2f}%"],
         ], [8 * cm, 8 * cm]),
 
@@ -87,7 +92,7 @@ def generate_pdf_report(
             str(row["id"]),
             Paragraph(escape(str(row["role"])), body),
             Paragraph(escape(str(row["type"])), body),
-            f"{row['Similarity Score'] * 100:.2f}%",
+            f"{row[score_column] * 100:.2f}%",
         ])
     story.append(table(job_rows, [1.5 * cm, 6 * cm, 4 * cm, 3.5 * cm], repeat_header=True))
 

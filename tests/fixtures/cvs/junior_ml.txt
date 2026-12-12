@@ -1,0 +1,22 @@
+Amine Gharbi
+Junior Machine Learning Engineer
+amine.gharbi@example.net | +33 6 00 00 00 00
+
+SUMMARY
+Machine learning engineer with 1.5 years of professional experience building and deploying
+computer vision and tabular models.
+
+EXPERIENCE
+Machine Learning Engineer — DemoVision (fictional), 2025 – present
+- Trained image classification models with TensorFlow and Keras; improved accuracy on internal benchmark.
+- Packaged models in Docker containers and exposed them through a REST API.
+- Model evaluation and monitoring dashboards.
+
+ML Intern — DataLab (fictional), 2024 (6 months)
+- Scikit-learn pipelines for demand forecasting.
+
+EDUCATION
+Master in Artificial Intelligence, Example University, 2024
+
+SKILLS
+Python, ML, TensorFlow, Keras, Scikit-learn, Docker, SQL, Git, API, Model Training, Model Evaluation

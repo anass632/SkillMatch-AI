@@ -55,9 +55,29 @@ SKILL_ALIASES: dict[str, str] = {
     "numpy": "NumPy",
     "scikit-learn": "Scikit-learn",
     "apis": "API",
-    "tensorflow": "TensorFlow/PyTorch",
-    "pytorch": "TensorFlow/PyTorch",
 }
+
+# Dataset skills that mean "any one of these" (e.g. a job asking for
+# "AWS/Azure" is satisfied by either cloud). Each alternative is also
+# detected on its own in CVs. "CI/CD" is a single skill and is NOT listed.
+COMPOSITE_SKILLS: dict[str, tuple[str, ...]] = {
+    "TensorFlow/PyTorch": ("TensorFlow", "PyTorch"),
+    "AWS/Azure": ("AWS", "Azure"),
+    "Anthropic/OpenAI SDKs": ("Anthropic", "OpenAI"),
+}
+
+# ---------------------------------------------------------------------------
+# Seniority
+# ---------------------------------------------------------------------------
+# Ordered levels, matching the dataset's `type` column.
+LEVELS: tuple[str, ...] = ("Internship", "Junior", "Senior")
+SENIOR_MIN_YEARS: float = 5.0   # dataset: Senior jobs ask for 5-10, 10-15, 15+ years
+JUNIOR_MIN_YEARS: float = 1.0
+
+# ---------------------------------------------------------------------------
+# Hybrid match score  (weights sum to 1; chosen with src/evaluation.py)
+# ---------------------------------------------------------------------------
+MATCH_WEIGHTS: dict[str, float] = {"text": 0.5, "skills": 0.25, "level": 0.25}
 
 # Demand (% of job offers requiring a skill) -> learning priority.
 HIGH_PRIORITY_THRESHOLD: float = 30.0

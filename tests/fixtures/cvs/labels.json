@@ -1,0 +1,11 @@
+{
+  "intern_llm.txt":           {"level": "Internship", "focus_skills": ["LangChain", "LLMs", "RAG", "Hugging Face", "Prompt Engineering"]},
+  "intern_data.txt":          {"level": "Internship", "focus_skills": ["Pandas", "NumPy", "Scikit-learn", "SQL", "ML"]},
+  "junior_ml.txt":            {"level": "Junior",     "focus_skills": ["ML", "TensorFlow/PyTorch", "Scikit-learn", "Docker"]},
+  "junior_fullstack_ai.txt":  {"level": "Junior",     "focus_skills": ["Javascript", "React", "API", "OpenAI"]},
+  "junior_genai.txt":         {"level": "Junior",     "focus_skills": ["RAG", "LangGraph", "VectorDB", "LangChain", "GenAI"]},
+  "senior_mlops.txt":         {"level": "Senior",     "focus_skills": ["MLOps", "Kubernetes", "Docker", "CI/CD", "AWS/Azure"]},
+  "senior_llm_architect.txt": {"level": "Senior",     "focus_skills": ["Agents", "LangGraph", "RAG", "CrewAI", "System Design"]},
+  "senior_dotnet_ai.txt":     {"level": "Senior",     "focus_skills": ["C#", ".NET", "AWS/Azure", "GenAI"]},
+  "sample_cv.pdf":            {"level": "Internship", "focus_skills": ["LangChain", "LLMs", "ML", "Scikit-learn", "Prompt Engineering"]}
+}

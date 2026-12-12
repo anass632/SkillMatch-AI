@@ -18,11 +18,12 @@ if str(PROJECT_ROOT) not in sys.path:
 import pandas as pd  # noqa: E402
 import streamlit as st  # noqa: E402
 
-from src.config import TOP_N_JOBS, TOP_N_RECOMMENDATIONS  # noqa: E402
+from src.config import LEVELS, MATCH_WEIGHTS, TOP_N_JOBS, TOP_N_RECOMMENDATIONS  # noqa: E402
 from src.cv_parser import CVParsingError, extract_text_from_pdf  # noqa: E402
 from src.data_loader import DatasetError, get_all_skills, load_jobs  # noqa: E402
-from src.matching import ALL, build_tfidf, filter_jobs, rank_jobs  # noqa: E402
+from src.matching import ALL, build_tfidf, filter_jobs, hybrid_rank, rank_jobs  # noqa: E402
 from src.preprocessing import preprocess_text  # noqa: E402
+from src.profile import estimate_level  # noqa: E402
 from src.recommendation import compute_skill_gap, job_skill_gap, skill_demand  # noqa: E402
 from src.reporting import generate_pdf_report  # noqa: E402
 from src.skill_extraction import extract_cv_skills  # noqa: E402
@@ -141,6 +142,22 @@ selected_type = st.sidebar.selectbox("Job Type", filter_options("type"))
 selected_experience = st.sidebar.selectbox("Experience", filter_options("experience"))
 selected_qualification = st.sidebar.selectbox("Qualification", filter_options("qualification"))
 
+st.sidebar.title("🧮 Ranking")
+HYBRID_MODE = "Hybrid match (recommended)"
+TEXT_MODE = "Text similarity only"
+ranking_mode = st.sidebar.radio(
+    "Ranking method",
+    [HYBRID_MODE, TEXT_MODE],
+    help=(
+        f"Hybrid = {MATCH_WEIGHTS['text']:.0%} text similarity + "
+        f"{MATCH_WEIGHTS['skills']:.0%} skill coverage + "
+        f"{MATCH_WEIGHTS['level']:.0%} seniority fit. "
+        "Text only = TF-IDF cosine similarity of the job description."
+    ),
+)
+AUTO_LEVEL = "Auto-detect from CV"
+level_choice = st.sidebar.selectbox("Your level", [AUTO_LEVEL, *LEVELS])
+
 st.divider()
 st.header("📊 Job Dataset")
 st.success("Job dataset loaded successfully!")
@@ -175,8 +192,23 @@ if cv_ready:
     st.write("Number of tokens after cleaning:", len(cv_tokens_lemmatized))
     st.write("CV Vector Shape:", (1, tfidf_jobs.shape[1]))
 
-    # ---------- Similarity & filters ----------
-    ranked_jobs = rank_jobs(cv_text_final, tfidf_vectorizer, tfidf_jobs, df_jobs)
+    # ---------- Skills & level (used by the hybrid score) ----------
+    all_job_skills = get_all_skills(df_jobs)
+    cv_skills = extract_cv_skills(extracted_cv_text, all_job_skills)
+
+    level_estimate = estimate_level(extracted_cv_text)
+    candidate_level = level_estimate.level if level_choice == AUTO_LEVEL else level_choice
+
+    # ---------- Ranking & filters ----------
+    ranked_jobs = hybrid_rank(
+        rank_jobs(cv_text_final, tfidf_vectorizer, tfidf_jobs, df_jobs),
+        cv_skills,
+        candidate_level,
+    )
+    if ranking_mode == TEXT_MODE:
+        ranked_jobs = ranked_jobs.sort_values("Similarity Score", ascending=False, kind="stable")
+    score_column = "Match Score" if ranking_mode == HYBRID_MODE else "Similarity Score"
+
     results_df, fallback_used = filter_jobs(
         ranked_jobs, selected_type, selected_experience, selected_qualification
     )
@@ -187,14 +219,43 @@ if cv_ready:
         )
 
     top_jobs = results_df.head(TOP_N_JOBS).copy()
-    top_jobs["Matching Percentage"] = (top_jobs["Similarity Score"] * 100).round(2)
+    top_jobs["Matching Percentage"] = (top_jobs[score_column] * 100).round(2)
+
+    st.divider()
+    st.header("👤 Candidate Level")
+    if level_choice == AUTO_LEVEL:
+        if candidate_level:
+            st.write(f"Detected level: **{candidate_level}** ({level_estimate.reason}).")
+        else:
+            st.write(
+                "Level could not be detected "
+                f"({level_estimate.reason}); seniority is not used in the ranking. "
+                "You can set it in the sidebar."
+            )
+    else:
+        st.write(f"Level set manually: **{candidate_level}**.")
 
     st.divider()
     st.header("🏆 Top 10 Matching Jobs")
+    st.caption(
+        f"Ranking method: {ranking_mode}. "
+        f"Match Score = {MATCH_WEIGHTS['text']:.0%} × Text Score + "
+        f"{MATCH_WEIGHTS['skills']:.0%} × Skill Coverage + "
+        f"{MATCH_WEIGHTS['level']:.0%} × Level Fit."
+    )
     st.dataframe(
-        top_jobs[["id", "role", "type", "experience",
-                  "qualification", "Similarity Score"]],
-        width="stretch"
+        top_jobs[["id", "role", "type", "experience", "qualification",
+                  "Matching Percentage", "Similarity Score", "Text Score",
+                  "Skill Coverage", "Level Fit"]],
+        width="stretch",
+        column_config={
+            "Matching Percentage": st.column_config.ProgressColumn(
+                "Match (%)", min_value=0, max_value=100, format="%.1f"),
+            "Similarity Score": st.column_config.NumberColumn("TF-IDF similarity", format="%.3f"),
+            "Text Score": st.column_config.NumberColumn(format="%.2f"),
+            "Skill Coverage": st.column_config.NumberColumn(format="percent"),
+            "Level Fit": st.column_config.NumberColumn(format="%.1f"),
+        },
     )
 
     # ---------- Job details ----------
@@ -202,6 +263,7 @@ if cv_ready:
 
     selected_job_id = st.selectbox("Select a Job Offer", top_jobs["id"].tolist())
     selected_job = top_jobs[top_jobs["id"] == selected_job_id].iloc[0]
+    selected_gap = job_skill_gap(selected_job, cv_skills)
 
     st.markdown(f"### {selected_job['role']}")
     col1, col2 = st.columns(2)
@@ -210,7 +272,18 @@ if cv_ready:
         st.write("**Experience:**", selected_job["experience"])
     with col2:
         st.write("**Qualification:**", selected_job["qualification"])
-        st.write("**Matching:**", f"{selected_job['Similarity Score'] * 100:.2f}%")
+        st.write("**Matching:**", f"{selected_job['Matching Percentage']:.2f}%")
+
+    st.markdown("**Why this job matches**")
+    factor_cols = st.columns(3)
+    factor_cols[0].metric("Text similarity", f"{selected_job['Text Score']:.2f}",
+                          help="TF-IDF similarity relative to your best-matching job (1.00 = best).")
+    factor_cols[1].metric("Skill coverage", f"{selected_gap.coverage:.0f}%",
+                          help=f"{len(selected_gap.matched)} of {len(selected_gap.required)} required skills.")
+    factor_cols[2].metric("Level fit", f"{selected_job['Level Fit']:.1f}",
+                          help="1.0 same level, 0.5 adjacent level, 0.0 two levels apart.")
+    st.write("✅ Skills you have:", ", ".join(selected_gap.matched) or "none")
+    st.write("❌ Skills to acquire:", ", ".join(selected_gap.missing) or "none")
 
     st.markdown("**Job Description**")
     st.write(selected_job["job_desc"])
@@ -222,7 +295,7 @@ if cv_ready:
     # ---------- Matching percentage ----------
     st.subheader("📈 Matching Percentage")
     st.dataframe(
-        top_jobs[["id", "role", "type", "Similarity Score", "Matching Percentage"]],
+        top_jobs[["id", "role", "type", score_column, "Matching Percentage"]],
         width="stretch"
     )
 
@@ -241,9 +314,6 @@ if cv_ready:
     )
 
     # ---------- CV skills extraction ----------
-    all_job_skills = get_all_skills(df_jobs)
-    cv_skills = extract_cv_skills(extracted_cv_text, all_job_skills)
-
     st.divider()
     st.header("🛠️ CV Skills Extraction")
     st.success("Skills extracted successfully!")
@@ -356,6 +426,7 @@ if cv_ready:
             skill_gap=best_gap,
             top_jobs=top_jobs,
             top_recommendations=top_recommendations,
+            score_column=score_column,
         ),
         file_name="SkillMatch_AI_Report.pdf",
         mime="application/pdf",
@@ -387,6 +458,6 @@ div[data-testid="stMetric"] {
     with col2:
         st.metric("Detected Skills", len(cv_skills))
     with col3:
-        st.metric("Best Match", f"{best_job['Similarity Score'] * 100:.2f}%")
+        st.metric("Best Match", f"{best_job[score_column] * 100:.2f}%")
     with col4:
         st.metric("Skill Coverage", f"{best_gap.coverage:.2f}%")

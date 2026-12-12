@@ -1,0 +1,18 @@
+Karim Mansour
+Junior Generative AI Engineer
+karim.mansour@example.org
+
+SUMMARY
+GenAI engineer with about 1 year of industry experience shipping LLM applications.
+
+EXPERIENCE
+GenAI Engineer — PromptWorks (fictional), 2025 – present
+- Built RAG pipelines with LangChain and LangGraph over company documents.
+- Managed embeddings in a VectorDB (Chroma, pgvector) and evaluated retrieval quality.
+- Deployed services on AWS (Lambda, S3) and experimented with agents and tool calling.
+
+EDUCATION
+Bachelor in Computer Engineering, 2024
+
+SKILLS
+Python, LLMs, GenAI, RAG, LangChain, LangGraph, VectorDB, Agents, Prompt Engineering, AWS, API, Git

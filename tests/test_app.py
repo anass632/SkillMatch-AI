@@ -10,7 +10,9 @@ from unittest import mock
 import streamlit as st
 from streamlit.testing.v1 import AppTest
 
-from tests.helpers import PROJECT_ROOT, make_image_only_pdf
+import json
+
+from tests.helpers import PROJECT_ROOT, make_image_only_pdf, make_text_pdf
 from src.config import SAMPLE_CV_PATH
 
 APP_PATH = str(PROJECT_ROOT / "app" / "main.py")
@@ -42,7 +44,8 @@ class AppWithoutCvTests(unittest.TestCase):
         headers = [h.value for h in app.header]
         self.assertIn("📄 Upload Your CV", headers)
         self.assertNotIn("🏆 Top 10 Matching Jobs", headers)
-        self.assertEqual(len(app.sidebar.selectbox), 3)
+        self.assertEqual(len(app.sidebar.selectbox), 4)  # 3 filters + level
+        self.assertEqual(len(app.sidebar.radio), 1)       # ranking method
 
 
 class AppErrorStateTests(unittest.TestCase):
@@ -79,7 +82,7 @@ class AppWithSampleCvTests(unittest.TestCase):
     def test_all_sections_rendered(self):
         headers = [h.value for h in self.app.header]
         for section in (
-            "🏆 Top 10 Matching Jobs", "🛠️ CV Skills Extraction", "🎯 Skill Gap Analysis",
+            "👤 Candidate Level", "🏆 Top 10 Matching Jobs", "🛠️ CV Skills Extraction", "🎯 Skill Gap Analysis",
             "🌍 Global Skill Gap Analysis", "🎯 Recommended Skills to Learn",
             "🏆 Top 5 Skills to Improve", "💾 Export Recommendations",
             "📄 Download Analysis Report",
@@ -89,13 +92,44 @@ class AppWithSampleCvTests(unittest.TestCase):
     def test_dashboard_kpis(self):
         metrics = {m.label: m.value for m in self.app.metric}
         self.assertEqual(metrics["Total Job Offers"], "210")
-        self.assertEqual(metrics["Best Match"], "36.38%")
-        self.assertEqual(metrics["Skill Coverage"], "47.62%")
+        self.assertEqual(metrics["Best Match"], "92.83%")      # hybrid Match Score
+        self.assertEqual(metrics["Skill Coverage"], "88.89%")
 
-    def test_top_10_table(self):
+    def test_detected_level(self):
+        self.assertTrue(any("Detected level: **Internship**" in m.value for m in self.app.markdown))
+
+    def test_top_10_table_hybrid(self):
         top = self.app.dataframe[0].value
         self.assertEqual(len(top), 10)
-        self.assertEqual(int(top.iloc[0]["id"]), 42)
+        self.assertEqual(int(top.iloc[0]["id"]), 135)
+        for column in ("Matching Percentage", "Text Score", "Skill Coverage", "Level Fit"):
+            self.assertIn(column, top.columns)
+        self.assertTrue(top["Matching Percentage"].is_monotonic_decreasing)
+        self.assertGreaterEqual((top["type"] == "Internship").sum(), 7)
+
+    def test_text_only_mode_reproduces_tfidf_ranking(self):
+        self.app.sidebar.radio[0].set_value("Text similarity only").run()
+        try:
+            top = self.app.dataframe[0].value
+            self.assertEqual(top["id"].tolist(), [42, 191, 170, 59, 135, 190, 100, 174, 130, 111])
+            metrics = {m.label: m.value for m in self.app.metric}
+            self.assertEqual(metrics["Best Match"], "36.38%")
+        finally:
+            self.app.sidebar.radio[0].set_value("Hybrid match (recommended)").run()
+
+    def test_manual_level_override(self):
+        self.app.sidebar.selectbox[3].select("Senior").run()
+        try:
+            top = self.app.dataframe[0].value
+            self.assertGreaterEqual((top["type"] == "Senior").sum(), 5)
+            self.assertTrue(any("Level set manually: **Senior**" in m.value for m in self.app.markdown))
+        finally:
+            self.app.sidebar.selectbox[3].select("Auto-detect from CV").run()
+
+    def test_job_details_explanation(self):
+        labels = [m.label for m in self.app.metric]
+        for label in ("Text similarity", "Skill coverage", "Level fit"):
+            self.assertIn(label, labels)
 
     def test_top_5_numbering(self):
         bold = [m.value for m in self.app.markdown if m.value.startswith("**")]
@@ -131,6 +165,28 @@ class AppWithSampleCvTests(unittest.TestCase):
     def test_job_details_selection(self):
         self.app.selectbox[0].select(191).run()
         self.assertTrue(any(m.value == "### AI Developer" for m in self.app.markdown))
+
+
+class AppWithEvaluationCvsTests(unittest.TestCase):
+    """Run the whole app once per fictional evaluation CV (as a generated PDF)."""
+
+    FIXTURES = PROJECT_ROOT / "tests" / "fixtures" / "cvs"
+
+    def test_every_fixture_cv_runs_and_matches_expected_level(self):
+        labels = json.loads((self.FIXTURES / "labels.json").read_text())
+        for name, label in labels.items():
+            if not name.endswith(".txt"):
+                continue
+            with self.subTest(cv=name):
+                text = (self.FIXTURES / name).read_text(encoding="utf-8")
+                app = run_app(FakeUpload(make_text_pdf([text]), name.replace(".txt", ".pdf")))
+                self.assertEqual(len(app.exception), 0)
+                self.assertEqual(len(app.error), 0)
+                self.assertTrue(any(f"Detected level: **{label['level']}**" in m.value
+                                    for m in app.markdown))
+                top = app.dataframe[0].value
+                self.assertEqual(len(top), 10)
+                self.assertTrue(((top["Matching Percentage"] >= 0) & (top["Matching Percentage"] <= 100)).all())
 
 
 if __name__ == "__main__":

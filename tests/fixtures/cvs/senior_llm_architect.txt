@@ -1,0 +1,19 @@
+Omar Jaziri
+Lead AI Engineer / LLM Architect
+omar.jaziri@example.net
+
+SUMMARY
+Lead AI engineer with 10+ years in software and machine learning, the last 3 focused on
+LLM agents and retrieval systems. Mentors engineers and owns system design decisions.
+
+EXPERIENCE
+Lead AI Engineer — AgentForge (fictional), 2022 – present
+- Architected multi-agent systems with LangGraph, CrewAI and AutoGen.
+- Production RAG with vector databases; evaluation and guardrails; MCP tool integrations.
+- System design for scalable LLM services on Azure.
+
+Senior Software Engineer — FinSoft (fictional), 2015 – 2022
+- Python back-end services, APIs, ML models for risk scoring.
+
+SKILLS
+Python, LLMs, Agents, LangGraph, CrewAI, AutoGen, RAG, VectorDB, MCP, System Design, Azure, API, ML, GenAI

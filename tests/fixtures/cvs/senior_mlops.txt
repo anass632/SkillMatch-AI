@@ -1,0 +1,19 @@
+Nadia Bouzid
+Senior MLOps Engineer
+nadia.bouzid@example.com | +44 7000 000000
+
+SUMMARY
+Senior engineer with 8 years of experience in machine learning platforms, MLOps and cloud infrastructure.
+Leads a team of four engineers.
+
+EXPERIENCE
+Senior MLOps Engineer — CloudML (fictional), 2021 – present
+- Designed the model deployment platform on Kubernetes (EKS and AKS) serving 40+ models.
+- CI/CD for ML with GitHub Actions; experiment tracking and model registry with MLflow.
+- Model maintenance and monitoring; cost optimisation on AWS and Azure.
+
+ML Engineer — DataCorp (fictional), 2017 – 2021
+- Trained PyTorch models; Docker-based training pipelines; Python and SQL.
+
+SKILLS
+Python, MLOps, Kubernetes, Docker, MLflow, CI/CD, AWS, Azure, PyTorch, ML, SQL, Git, Model Deploying, Model Maintenance

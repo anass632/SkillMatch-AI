@@ -7,7 +7,7 @@ from dataclasses import dataclass
 import pandas as pd
 
 from src.config import HIGH_PRIORITY_THRESHOLD, MEDIUM_PRIORITY_THRESHOLD
-from src.skill_extraction import split_skills
+from src.skill_extraction import has_skill, split_skills
 
 
 @dataclass(frozen=True)
@@ -27,11 +27,15 @@ class SkillGap:
 
 
 def compute_skill_gap(required_skills: Iterable[str], cv_skills: Iterable[str]) -> SkillGap:
-    """Compare required skills with CV skills (case-insensitive, order kept)."""
+    """Compare required skills with CV skills.
+
+    Case-insensitive, order kept; composite skills ("AWS/Azure") are matched
+    by either alternative.
+    """
     required = list(dict.fromkeys(required_skills))  # dedupe, keep order
     cv_lower = {skill.lower() for skill in cv_skills}
-    matched = [skill for skill in required if skill.lower() in cv_lower]
-    missing = [skill for skill in required if skill.lower() not in cv_lower]
+    matched = [skill for skill in required if has_skill(skill, cv_lower)]
+    missing = [skill for skill in required if not has_skill(skill, cv_lower)]
     return SkillGap(required=required, matched=matched, missing=missing)
 
 
