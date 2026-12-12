@@ -1,6 +1,6 @@
 """Safe text extraction from uploaded CV PDFs (in memory, nothing written to disk)."""
 
-import fitz  # PyMuPDF
+import pymupdf as fitz  # PyMuPDF ("fitz" is the deprecated import name)
 
 from src.config import MAX_CV_PAGES, MAX_CV_SIZE_MB
 

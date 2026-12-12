@@ -3,7 +3,7 @@
 import io
 import unittest
 
-import fitz
+import pymupdf as fitz  # PyMuPDF ("fitz" is the deprecated import name)
 import pandas as pd
 
 import tests.helpers  # noqa: F401

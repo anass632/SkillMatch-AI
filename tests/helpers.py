@@ -6,7 +6,7 @@ All PDFs created here are generated on the fly and contain fictional text.
 import sys
 from pathlib import Path
 
-import fitz
+import pymupdf as fitz  # PyMuPDF ("fitz" is the deprecated import name)
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:

@@ -4,19 +4,19 @@ AppTest cannot drive a real file upload, so ``st.file_uploader`` is patched
 to return an in-memory file object.
 """
 
+import json
 import unittest
 from unittest import mock
 
 import streamlit as st
 from streamlit.testing.v1 import AppTest
 
-import json
-
 from tests.helpers import PROJECT_ROOT, make_image_only_pdf, make_text_pdf
 from src.config import SAMPLE_CV_PATH
 
 APP_PATH = str(PROJECT_ROOT / "app" / "main.py")
 TIMEOUT = 120
+TABS = ["Matches", "Profile & skill gap", "Learning roadmap", "Market insights", "Report & export"]
 
 
 class FakeUpload:
@@ -36,16 +36,36 @@ def run_app(upload: FakeUpload | None) -> AppTest:
     return app
 
 
+def metrics(app: AppTest) -> dict[str, str]:
+    return {m.label: m.value for m in app.metric}
+
+
+def subheaders(app: AppTest) -> list[str]:
+    return [h.value for h in app.subheader]
+
+
 class AppWithoutCvTests(unittest.TestCase):
 
-    def test_starts_without_errors_and_shows_empty_state(self):
-        app = run_app(None)
-        self.assertEqual(len(app.exception), 0)
-        headers = [h.value for h in app.header]
-        self.assertIn("📄 Upload Your CV", headers)
-        self.assertNotIn("🏆 Top 10 Matching Jobs", headers)
-        self.assertEqual(len(app.sidebar.selectbox), 4)  # 3 filters + level
-        self.assertEqual(len(app.sidebar.radio), 1)       # ranking method
+    @classmethod
+    def setUpClass(cls):
+        cls.app = run_app(None)
+
+    def test_starts_without_errors(self):
+        self.assertEqual(len(self.app.exception), 0)
+        self.assertEqual(len(self.app.error), 0)
+
+    def test_empty_state(self):
+        self.assertIn("Upload your CV", subheaders(self.app))
+        self.assertIn("Job market at a glance", subheaders(self.app))
+        self.assertEqual(len(self.app.tabs), 0)
+        values = metrics(self.app)
+        self.assertEqual(values["Job offers"], "210")
+        self.assertEqual(values["Distinct skills"], "61")
+        self.assertEqual(len(self.app.get("plotly_chart")), 1)
+
+    def test_sidebar_controls(self):
+        self.assertEqual(len(self.app.sidebar.selectbox), 4)  # 3 filters + level
+        self.assertEqual(len(self.app.sidebar.radio), 1)       # ranking method
 
 
 class AppErrorStateTests(unittest.TestCase):
@@ -54,12 +74,13 @@ class AppErrorStateTests(unittest.TestCase):
         app = run_app(FakeUpload(b"not a pdf", "cv.pdf"))
         self.assertEqual(len(app.exception), 0)
         self.assertTrue(any("not a valid PDF" in e.value for e in app.error))
-        self.assertNotIn("🏆 Top 10 Matching Jobs", [h.value for h in app.header])
+        self.assertEqual(len(app.tabs), 0)
 
     def test_scanned_pdf_shows_error(self):
         app = run_app(FakeUpload(make_image_only_pdf()))
         self.assertEqual(len(app.exception), 0)
         self.assertTrue(any("No text found" in e.value for e in app.error))
+        self.assertEqual(len(app.tabs), 0)
 
 
 class AppWithSampleCvTests(unittest.TestCase):
@@ -78,25 +99,34 @@ class AppWithSampleCvTests(unittest.TestCase):
 
     def test_no_exceptions(self):
         self.assertEqual(len(self.app.exception), 0)
+        self.assertEqual(len(self.app.error), 0)
 
-    def test_all_sections_rendered(self):
-        headers = [h.value for h in self.app.header]
+    def test_tabs_and_sections(self):
+        self.assertEqual([t.label for t in self.app.tabs], TABS)
         for section in (
-            "👤 Candidate Profile", "🏆 Top 10 Matching Jobs", "🗺️ Learning Roadmap", "🛠️ CV Skills Extraction", "🎯 Skill Gap Analysis",
-            "🌍 Global Skill Gap Analysis", "🎯 Recommended Skills to Learn",
-            "🏆 Top 5 Skills to Improve", "💾 Export Recommendations",
-            "📄 Download Analysis Report",
+            "Top 10 matching jobs", "Job details", "Compare jobs", "Candidate profile",
+            "Skill gap: best matching job", "Skill gap: whole job market",
+            "Learning roadmap", "Top 5 skills to improve",
+            "Demand for your missing skills", "Download your analysis",
         ):
-            self.assertIn(section, headers)
+            self.assertIn(section, subheaders(self.app))
 
-    def test_dashboard_kpis(self):
-        metrics = {m.label: m.value for m in self.app.metric}
-        self.assertEqual(metrics["Total Job Offers"], "210")
-        self.assertEqual(metrics["Best Match"], "92.83%")      # hybrid Match Score
-        self.assertEqual(metrics["Skill Coverage"], "88.89%")
+    def test_kpi_row(self):
+        values = metrics(self.app)
+        self.assertEqual(values["Best match"], "92.8%")      # hybrid Match Score
+        self.assertEqual(values["Skill coverage"], "89%")
+        self.assertEqual(values["Skills detected"], "19")
+        self.assertEqual(values["Your level"], "Internship")
+        self.assertEqual(values["Jobs analysed"], "210")
 
-    def test_detected_level(self):
+    def test_charts_rendered(self):
+        # match breakdown (Matches tab) + demand chart (Market tab)
+        self.assertEqual(len(self.app.get("plotly_chart")), 2)
+
+    def test_detected_level_and_profile(self):
         self.assertTrue(any("Detected level: **Internship**" in m.value for m in self.app.markdown))
+        self.assertTrue(any(i.value.startswith("Internship profile with a bachelor's degree")
+                            for i in self.app.info))
 
     def test_top_10_table_hybrid(self):
         top = self.app.dataframe[0].value
@@ -112,8 +142,8 @@ class AppWithSampleCvTests(unittest.TestCase):
         try:
             top = self.app.dataframe[0].value
             self.assertEqual(top["id"].tolist(), [42, 191, 170, 59, 135, 190, 100, 174, 130, 111])
-            metrics = {m.label: m.value for m in self.app.metric}
-            self.assertEqual(metrics["Best Match"], "36.38%")
+            self.assertEqual(metrics(self.app)["Best match"], "36.4%")
+            self.assertEqual(len(self.app.get("plotly_chart")), 2)  # similarity chart instead
         finally:
             self.app.sidebar.radio[0].set_value("Hybrid match (recommended)").run()
 
@@ -123,12 +153,31 @@ class AppWithSampleCvTests(unittest.TestCase):
             top = self.app.dataframe[0].value
             self.assertGreaterEqual((top["type"] == "Senior").sum(), 5)
             self.assertTrue(any("Level set manually: **Senior**" in m.value for m in self.app.markdown))
+            self.assertEqual(metrics(self.app)["Your level"], "Senior")
         finally:
             self.app.sidebar.selectbox[3].select("Auto-detect from CV").run()
 
-    def test_profile_summary_shown(self):
-        self.assertTrue(any(i.value.startswith("Internship profile with a bachelor's degree")
-                            for i in self.app.info))
+    def test_filter_and_fallback(self):
+        self.app.sidebar.selectbox[0].select("Internship").run()
+        top = self.app.dataframe[0].value
+        self.assertTrue((top["type"] == "Internship").all())
+        self.assertEqual(len(self.app.warning), 0)
+        self.assertEqual(metrics(self.app)["Jobs analysed"], "70")
+
+        self.app.sidebar.selectbox[1].select("15+").run()  # Internship + 15+ years: no job
+        self.assertTrue(any("No jobs match" in w.value for w in self.app.warning))
+        self.assertEqual(len(self.app.dataframe[0].value), 10)
+
+        self.app.sidebar.selectbox[0].select("All").run()
+        self.app.sidebar.selectbox[1].select("All").run()
+        self.assertEqual(len(self.app.exception), 0)
+
+    def test_job_details_selection_and_explanation(self):
+        self.app.selectbox[0].select(191).run()
+        self.assertTrue(any(m.value == "### AI Developer" for m in self.app.markdown))
+        values = metrics(self.app)
+        for label in ("Match", "Text similarity", "Skill coverage (job)", "Level fit"):
+            self.assertIn(label, values)
 
     def test_job_comparison(self):
         self.assertEqual(self.app.multiselect[0].value, [135, 176, 126])
@@ -147,37 +196,23 @@ class AppWithSampleCvTests(unittest.TestCase):
         stages = roadmaps[0]["Stage"].tolist()
         order = {"Foundation": 0, "Intermediate": 1, "Advanced": 2}
         self.assertEqual(stages, sorted(stages, key=order.get))
-        labels = [b.label for b in self.app.get("download_button")]
-        self.assertIn("📥 Download Learning Roadmap CSV", labels)
 
-    def test_job_details_explanation(self):
+    def test_top_5_skills(self):
         labels = [m.label for m in self.app.metric]
-        for label in ("Text similarity", "Skill coverage", "Level fit"):
-            self.assertIn(label, labels)
-
-    def test_top_5_numbering(self):
-        bold = [m.value for m in self.app.markdown if m.value.startswith("**")]
         for rank in range(1, 6):
-            self.assertTrue(any(v.startswith(f"**{rank}. ") for v in bold))
-
-    def test_filter_and_fallback(self):
-        self.app.sidebar.selectbox[0].select("Internship").run()
-        top = self.app.dataframe[0].value
-        self.assertTrue((top["type"] == "Internship").all())
-        self.assertEqual(len(self.app.warning), 0)
-
-        self.app.sidebar.selectbox[1].select("15+").run()  # Internship + 15+ years: no job
-        self.assertTrue(any("No jobs match" in w.value for w in self.app.warning))
-        self.assertEqual(len(self.app.dataframe[0].value), 10)
-
-        self.app.sidebar.selectbox[0].select("All").run()
-        self.app.sidebar.selectbox[1].select("All").run()
-        self.assertEqual(len(self.app.exception), 0)
+            self.assertTrue(any(label.startswith(f"{rank}. ") for label in labels))
+        self.assertEqual(metrics(self.app)["1. AWS/Azure"], "41%")
 
     def test_download_buttons(self):
         labels = [b.label for b in self.app.get("download_button")]
-        self.assertIn("📥 Download Recommendations CSV", labels)
-        self.assertIn("📥 Download PDF Report", labels)
+        for label in ("Download PDF Report", "Download Recommendations CSV",
+                      "Download learning roadmap (CSV)"):
+            self.assertIn(label, labels)
+
+    def test_technical_details(self):
+        values = metrics(self.app)
+        self.assertEqual(values["TF-IDF features"], "1000")
+        self.assertTrue(any(t.label == "Extracted CV text" for t in self.app.text_area))
 
     def test_app_writes_nothing_to_data_folder(self):
         processed = PROJECT_ROOT / "data" / "processed"
@@ -185,10 +220,6 @@ class AppWithSampleCvTests(unittest.TestCase):
         self.app.run()
         after = {p.name: p.stat().st_mtime for p in processed.iterdir()}
         self.assertEqual(before, after)
-
-    def test_job_details_selection(self):
-        self.app.selectbox[0].select(191).run()
-        self.assertTrue(any(m.value == "### AI Developer" for m in self.app.markdown))
 
 
 class AppWithEvaluationCvsTests(unittest.TestCase):
@@ -206,8 +237,8 @@ class AppWithEvaluationCvsTests(unittest.TestCase):
                 app = run_app(FakeUpload(make_text_pdf([text]), name.replace(".txt", ".pdf")))
                 self.assertEqual(len(app.exception), 0)
                 self.assertEqual(len(app.error), 0)
-                self.assertTrue(any(f"Detected level: **{label['level']}**" in m.value
-                                    for m in app.markdown))
+                self.assertEqual(metrics(app)["Your level"], label["level"])
+                self.assertEqual([t.label for t in app.tabs], TABS)
                 top = app.dataframe[0].value
                 self.assertEqual(len(top), 10)
                 self.assertTrue(((top["Matching Percentage"] >= 0) & (top["Matching Percentage"] <= 100)).all())

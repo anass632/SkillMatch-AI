@@ -3,7 +3,7 @@ candidate profile, job comparison and the extended PDF report."""
 
 import unittest
 
-import fitz
+import pymupdf as fitz  # PyMuPDF ("fitz" is the deprecated import name)
 import pandas as pd
 import pyarrow as pa
 
