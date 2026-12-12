@@ -7,6 +7,8 @@ job offers with a transparent hybrid score (TF-IDF text similarity + skill cover
 shows *why* each job matches, and recommends which missing skills to learn first.
 Everything runs locally: no paid API, no external model, and the CV is never written to disk.
 
+![SkillMatch AI](docs/screenshots/matches.png)
+
 ---
 
 ## Table of contents
@@ -218,19 +220,18 @@ SkillMatch-AI/
 
 ## Screenshots
 
-Screenshots are not committed yet. To add them: run the app, take screenshots of the home page, the
-*Matches* tab, the *Profile & skill gap* tab and the *Learning roadmap* tab, save them as
-`docs/screenshots/home.png`, `matches.png`, `profile.png` and `roadmap.png`, then remove the comment
-markers around the table below.
+All screenshots use the fictional sample CV (`data/raw/cv/sample_cv.pdf`).
 
-<!--
 | | |
 |---|---|
-| ![Home](docs/screenshots/home.png) | ![Matches](docs/screenshots/matches.png) |
-| Home page (before upload) | Top matches with score breakdown |
-| ![Profile](docs/screenshots/profile.png) | ![Roadmap](docs/screenshots/roadmap.png) |
-| Candidate profile and skill gap | Learning roadmap |
--->
+| ![Matches](docs/screenshots/matches.png) | ![Job details and comparison](docs/screenshots/job-details.png) |
+| Key figures and top matches with score breakdown | Job details and side-by-side comparison |
+| ![Profile](docs/screenshots/profile.png) | ![Skill gap](docs/screenshots/skill-gap.png) |
+| Candidate profile | Skill gap: best job and whole market |
+| ![Roadmap](docs/screenshots/roadmap.png) | ![Market insights](docs/screenshots/market.png) |
+| Learning roadmap | Top skills to improve and demand chart |
+| ![Market table](docs/screenshots/market-table.png) | ![Export](docs/screenshots/export.png) |
+| Missing-skill demand table | PDF and CSV downloads |
 
 ## Security and privacy
 
