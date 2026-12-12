@@ -18,12 +18,20 @@ if str(PROJECT_ROOT) not in sys.path:
 import pandas as pd  # noqa: E402
 import streamlit as st  # noqa: E402
 
-from src.config import LEVELS, MATCH_WEIGHTS, TOP_N_JOBS, TOP_N_RECOMMENDATIONS  # noqa: E402
+from src.config import (  # noqa: E402
+    LEVELS,
+    MATCH_WEIGHTS,
+    ROADMAP_MATCHED_JOBS,
+    TOP_N_JOBS,
+    TOP_N_RECOMMENDATIONS,
+)
 from src.cv_parser import CVParsingError, extract_text_from_pdf  # noqa: E402
 from src.data_loader import DatasetError, get_all_skills, load_jobs  # noqa: E402
 from src.matching import ALL, build_tfidf, filter_jobs, hybrid_rank, rank_jobs  # noqa: E402
 from src.preprocessing import preprocess_text  # noqa: E402
-from src.profile import estimate_level  # noqa: E402
+from src.comparison import compare_jobs  # noqa: E402
+from src.profile import build_candidate_profile, estimate_level  # noqa: E402
+from src.roadmap import build_learning_roadmap  # noqa: E402
 from src.recommendation import compute_skill_gap, job_skill_gap, skill_demand  # noqa: E402
 from src.reporting import generate_pdf_report  # noqa: E402
 from src.skill_extraction import extract_cv_skills  # noqa: E402
@@ -221,8 +229,14 @@ if cv_ready:
     top_jobs = results_df.head(TOP_N_JOBS).copy()
     top_jobs["Matching Percentage"] = (top_jobs[score_column] * 100).round(2)
 
+    market_demand = dict(zip(
+        *skill_demand(df_jobs, all_job_skills)[["Skill", "Demand (%)"]].T.values
+    ))
+    profile = build_candidate_profile(extracted_cv_text, cv_skills, market_demand)
+
     st.divider()
-    st.header("👤 Candidate Level")
+    st.header("👤 Candidate Profile")
+    st.info(profile.summary)
     if level_choice == AUTO_LEVEL:
         if candidate_level:
             st.write(f"Detected level: **{candidate_level}** ({level_estimate.reason}).")
@@ -234,6 +248,18 @@ if cv_ready:
             )
     else:
         st.write(f"Level set manually: **{candidate_level}**.")
+    st.write("**Education detected:**", ", ".join(profile.education) or "not detected")
+
+    if profile.skills_by_category:
+        st.markdown("**Skills by category**")
+        category_cols = st.columns(min(3, len(profile.skills_by_category)))
+        for i, (category, skills) in enumerate(profile.skills_by_category.items()):
+            with category_cols[i % len(category_cols)]:
+                st.markdown(f"*{category}* ({len(skills)})")
+                st.write(", ".join(skills))
+    if profile.market_strengths:
+        st.markdown("**Your most in-demand skills** (share of job offers requiring them)")
+        st.write(" · ".join(f"{skill} {pct:.0f}%" for skill, pct in profile.market_strengths))
 
     st.divider()
     st.header("🏆 Top 10 Matching Jobs")
@@ -291,6 +317,22 @@ if cv_ready:
     st.write(selected_job["tech_skills"])
     st.markdown("**Soft Skills**")
     st.write(selected_job["soft_skills"])
+
+    # ---------- Job comparison ----------
+    st.subheader("⚖️ Compare Jobs")
+    compare_ids = st.multiselect(
+        "Select up to 3 jobs to compare",
+        top_jobs["id"].tolist(),
+        default=top_jobs["id"].tolist()[:3],
+        max_selections=3,
+    )
+    if len(compare_ids) >= 2:
+        compared = top_jobs.set_index("id").loc[compare_ids].reset_index()
+        comparison_summary, comparison_skills = compare_jobs(compared, cv_skills)
+        st.dataframe(comparison_summary, width="stretch")
+        st.dataframe(comparison_skills, width="stretch")
+    else:
+        st.caption("Select at least two jobs to see a comparison.")
 
     # ---------- Matching percentage ----------
     st.subheader("📈 Matching Percentage")
@@ -400,6 +442,38 @@ if cv_ready:
         st.write(f"Priority: {row['Priority']}")
         st.progress(min(float(row["Demand (%)"]) / 100, 1.0))
 
+    # ---------- Learning roadmap ----------
+    roadmap_df = build_learning_roadmap(
+        results_df.head(ROADMAP_MATCHED_JOBS), cv_skills, df_jobs
+    )
+
+    st.divider()
+    st.header("🗺️ Learning Roadmap")
+    st.caption(
+        f"Skills missing from your {ROADMAP_MATCHED_JOBS} best-matching jobs, ordered "
+        "Foundation → Intermediate → Advanced, then by how many of those jobs need them. "
+        "Stages are indicative; links go to official project websites."
+    )
+    if roadmap_df.empty:
+        st.success("You already have every skill required by your best-matching jobs.")
+    else:
+        st.dataframe(
+            roadmap_df,
+            width="stretch",
+            hide_index=True,
+            column_config={
+                "Official site": st.column_config.LinkColumn("Official site"),
+                "Market demand (%)": st.column_config.NumberColumn(format="%.1f"),
+            },
+        )
+        st.download_button(
+            label="📥 Download Learning Roadmap CSV",
+            data=roadmap_df.to_csv(index=False),
+            file_name="learning_roadmap.csv",
+            mime="text/csv",
+            on_click="ignore"
+        )
+
     # ---------- Export CSV ----------
     # Nothing is written on the server: the file is generated for download only.
     st.divider()
@@ -427,6 +501,8 @@ if cv_ready:
             top_jobs=top_jobs,
             top_recommendations=top_recommendations,
             score_column=score_column,
+            profile=profile,
+            roadmap=roadmap_df,
         ),
         file_name="SkillMatch_AI_Report.pdf",
         mime="application/pdf",

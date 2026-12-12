@@ -70,3 +70,88 @@ def level_fit(candidate_level: str | None, job_level: str) -> float:
         return 0.5
     distance = abs(LEVELS.index(candidate_level) - LEVELS.index(job_level))
     return {0: 1.0, 1: 0.5}.get(distance, 0.0)
+
+
+# ---------------------------------------------------------------------------
+# Candidate profile summary
+# ---------------------------------------------------------------------------
+
+_EDUCATION_PATTERNS: tuple[tuple[str, re.Pattern], ...] = (
+    ("PhD", re.compile(r"\b(ph\.?d|doctorate)\b", re.IGNORECASE)),
+    ("Master's degree", re.compile(r"\b(master'?s?|mast[eè]re|m\.?sc)\b", re.IGNORECASE)),
+    ("Engineering degree", re.compile(r"\b(engineering degree|engineer(?:ing)? diploma|dipl[oô]me d'ing[ée]nieur|cycle ing[ée]nieur)\b", re.IGNORECASE)),
+    ("Bachelor's degree", re.compile(r"\b(bachelor'?s?|licence|b\.?sc)\b", re.IGNORECASE)),
+)
+
+STRENGTH_MIN_DEMAND = 20.0  # % of job offers
+
+
+@dataclass(frozen=True)
+class CandidateProfile:
+    level: LevelEstimate
+    education: list[str]
+    skills_by_category: dict[str, list[str]]
+    focus_area: str | None
+    market_strengths: list[tuple[str, float]]   # (skill, % of jobs requiring it)
+    summary: str
+
+
+def detect_education(text: str) -> list[str]:
+    """Degrees mentioned in the CV, highest first."""
+    return [label for label, pattern in _EDUCATION_PATTERNS if pattern.search(text)]
+
+
+def build_candidate_profile(
+    text: str,
+    cv_skills: list[str],
+    skill_demand_pct: dict[str, float],
+) -> CandidateProfile:
+    """Summarize a CV: level, education, skills by category, strengths.
+
+    Args:
+        text: raw CV text.
+        cv_skills: skills detected in the CV.
+        skill_demand_pct: share (%) of job offers requiring each dataset skill.
+    """
+    # Local import keeps profile.py usable without the catalog at import time.
+    from src.skill_catalog import CATEGORIES, OTHER, skill_info
+
+    level = estimate_level(text)
+    education = detect_education(text)
+
+    by_category: dict[str, list[str]] = {}
+    for skill in cv_skills:
+        by_category.setdefault(skill_info(skill).category, []).append(skill)
+    by_category = {c: sorted(by_category[c]) for c in CATEGORIES if c in by_category}
+
+    ranked_categories = sorted(
+        (c for c in by_category if c != OTHER),
+        key=lambda c: (-len(by_category[c]), CATEGORIES.index(c)),
+    )
+    focus_area = ranked_categories[0] if ranked_categories else None
+
+    # Dataset skills the CV satisfies (composites such as "AWS/Azure" count
+    # when either alternative is present) and that many jobs require.
+    from src.skill_extraction import has_skill
+
+    cv_lower = {skill.lower() for skill in cv_skills}
+    strengths = sorted(
+        ((skill, demand) for skill, demand in skill_demand_pct.items()
+         if demand >= STRENGTH_MIN_DEMAND and has_skill(skill, cv_lower)),
+        key=lambda item: (-item[1], item[0]),
+    )
+
+    parts = []
+    parts.append(f"{level.level} profile" if level.level else "Profile with undetermined seniority")
+    if education:
+        degree = education[0] if education[0] == "PhD" else education[0].lower()
+        article = "an" if degree[0].lower() in "aeiou" else "a"
+        parts[-1] += f" with {article} {degree}"
+    if focus_area:
+        parts.append(f"strongest area: {focus_area} ({len(by_category[focus_area])} skills)")
+    if strengths:
+        names = ", ".join(skill for skill, _ in strengths[:5])
+        parts.append(f"in-demand skills: {names}")
+    summary = "; ".join(parts) + "."
+
+    return CandidateProfile(level, education, by_category, focus_area, strengths, summary)

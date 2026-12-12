@@ -82,7 +82,7 @@ class AppWithSampleCvTests(unittest.TestCase):
     def test_all_sections_rendered(self):
         headers = [h.value for h in self.app.header]
         for section in (
-            "👤 Candidate Level", "🏆 Top 10 Matching Jobs", "🛠️ CV Skills Extraction", "🎯 Skill Gap Analysis",
+            "👤 Candidate Profile", "🏆 Top 10 Matching Jobs", "🗺️ Learning Roadmap", "🛠️ CV Skills Extraction", "🎯 Skill Gap Analysis",
             "🌍 Global Skill Gap Analysis", "🎯 Recommended Skills to Learn",
             "🏆 Top 5 Skills to Improve", "💾 Export Recommendations",
             "📄 Download Analysis Report",
@@ -125,6 +125,30 @@ class AppWithSampleCvTests(unittest.TestCase):
             self.assertTrue(any("Level set manually: **Senior**" in m.value for m in self.app.markdown))
         finally:
             self.app.sidebar.selectbox[3].select("Auto-detect from CV").run()
+
+    def test_profile_summary_shown(self):
+        self.assertTrue(any(i.value.startswith("Internship profile with a bachelor's degree")
+                            for i in self.app.info))
+
+    def test_job_comparison(self):
+        self.assertEqual(self.app.multiselect[0].value, [135, 176, 126])
+        frames = [d.value for d in self.app.dataframe]
+        self.assertTrue(any(list(f.columns) == ["#135 AI Engineer", "#176 AI Developer", "#126 AI Engineer"]
+                            for f in frames))
+        self.app.multiselect[0].set_value([135]).run()
+        try:
+            self.assertTrue(any("at least two jobs" in c.value for c in self.app.caption))
+        finally:
+            self.app.multiselect[0].set_value([135, 176, 126]).run()
+
+    def test_learning_roadmap_table(self):
+        roadmaps = [d.value for d in self.app.dataframe if "Stage" in d.value.columns]
+        self.assertEqual(len(roadmaps), 1)
+        stages = roadmaps[0]["Stage"].tolist()
+        order = {"Foundation": 0, "Intermediate": 1, "Advanced": 2}
+        self.assertEqual(stages, sorted(stages, key=order.get))
+        labels = [b.label for b in self.app.get("download_button")]
+        self.assertIn("📥 Download Learning Roadmap CSV", labels)
 
     def test_job_details_explanation(self):
         labels = [m.label for m in self.app.metric]

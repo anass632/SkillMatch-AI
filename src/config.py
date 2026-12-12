@@ -40,6 +40,7 @@ TFIDF_MAX_FEATURES: int = 1000
 TFIDF_NGRAM_RANGE: tuple[int, int] = (1, 2)
 TOP_N_JOBS: int = 10
 TOP_N_RECOMMENDATIONS: int = 5
+ROADMAP_MATCHED_JOBS: int = 20      # learning roadmap uses the top 20 matches
 
 # ---------------------------------------------------------------------------
 # Skills
