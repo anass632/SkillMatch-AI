@@ -32,6 +32,9 @@ REQUIRED_JOB_COLUMNS: list[str] = [
 # ---------------------------------------------------------------------------
 MAX_CV_SIZE_MB: int = 5          # keep in sync with .streamlit/config.toml
 MAX_CV_PAGES: int = 10
+MAX_CV_CHARS: int = 100_000      # ~10 dense pages; protects processing time
+CV_CACHE_TTL_SECONDS: int = 900  # extracted CV text is kept in memory at most 15 min
+CV_CACHE_MAX_ENTRIES: int = 32
 
 # ---------------------------------------------------------------------------
 # Matching model

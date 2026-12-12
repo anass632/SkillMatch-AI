@@ -23,6 +23,8 @@ from app.charts import demand_chart, match_breakdown_chart, similarity_chart  # 
 from app.ui import hero, info_cards, inject_css, meter, skill_chips  # noqa: E402
 from src.comparison import compare_jobs  # noqa: E402
 from src.config import (  # noqa: E402
+    CV_CACHE_MAX_ENTRIES,
+    CV_CACHE_TTL_SECONDS,
     LEVELS,
     MATCH_WEIGHTS,
     MAX_CV_SIZE_MB,
@@ -61,7 +63,8 @@ def cached_tfidf(job_texts: tuple[str, ...]):
     return build_tfidf(job_texts)
 
 
-@st.cache_data(show_spinner=False)
+# CV text stays in server memory only briefly (never on disk).
+@st.cache_data(show_spinner=False, ttl=CV_CACHE_TTL_SECONDS, max_entries=CV_CACHE_MAX_ENTRIES)
 def cached_cv_text(pdf_bytes: bytes) -> str:
     return extract_text_from_pdf(pdf_bytes)
 
@@ -87,6 +90,14 @@ except DatasetError as error:
 tfidf_vectorizer, tfidf_jobs = cached_tfidf(tuple(df_jobs["job_desc_final"]))
 all_job_skills = get_all_skills(df_jobs)
 market_df = cached_market_demand(df_jobs)
+
+
+def safe_file_name(name: str, max_length: int = 60) -> str:
+    """Display a user-supplied file name as inline code (no Markdown/HTML rendering)."""
+    cleaned = "".join(ch for ch in name if ch.isprintable()).replace("`", "'")
+    if len(cleaned) > max_length:
+        cleaned = cleaned[: max_length - 1] + "…"
+    return f"`{cleaned}`"
 
 
 def filter_options(column: str) -> list[str]:
@@ -137,7 +148,8 @@ if uploaded_file is not None:
         st.error(str(error))
     else:
         st.success(
-            f"CV analysed: {uploaded_file.name} ({uploaded_file.size / 1024:.0f} KB)."
+            f"CV analysed: {safe_file_name(uploaded_file.name)} "
+            f"({uploaded_file.size / 1024:.0f} KB)."
         )
 
 cv_ready = bool(extracted_cv_text.strip())

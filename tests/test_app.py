@@ -83,6 +83,15 @@ class AppErrorStateTests(unittest.TestCase):
         self.assertEqual(len(app.tabs), 0)
 
 
+class AppFileNameTests(unittest.TestCase):
+
+    def test_file_name_is_not_rendered_as_markdown(self):
+        name = "[click me](https://example.com) **bold** `x`.pdf"
+        app = run_app(FakeUpload(SAMPLE_CV_PATH.read_bytes(), name))
+        message = next(s.value for s in app.success if s.value.startswith("CV analysed"))
+        self.assertIn("`[click me](https://example.com) **bold** 'x'.pdf`", message)
+
+
 class AppWithSampleCvTests(unittest.TestCase):
 
     @classmethod

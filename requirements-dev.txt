@@ -1,0 +1,6 @@
+# Extra tools for the exploration notebooks (notebooks/).
+# The test suite only needs the standard library (unittest).
+# Install:  pip install -r requirements-dev.txt
+-r requirements.txt
+matplotlib==3.11.2
+jupyter==1.1.1

@@ -70,6 +70,20 @@ class InvalidPdfTests(unittest.TestCase):
     def test_too_many_pages(self):
         self.assertRejected(make_text_pdf(["text"] * 3), "pages", max_pages=2)
 
+    def test_too_much_text(self):
+        self.assertRejected(make_text_pdf(["Python developer " * 40]), "too much text", max_chars=100)
+
+    def test_rejections_are_logged_without_content(self):
+        secret = "Jane Secret-Name"
+        with self.assertLogs("src.cv_parser", level="INFO") as logs:
+            with self.assertRaises(CVParsingError):
+                # Rejected *after* text extraction, so the content was read.
+                extract_text_from_pdf(make_text_pdf([f"{secret} - Python developer"]), max_chars=10)
+        joined = "\n".join(logs.output)
+        self.assertIn("CV rejected: The PDF contains too much text", joined)
+        self.assertNotIn(secret, joined)
+        self.assertNotIn("Python", joined)
+
 
 if __name__ == "__main__":
     unittest.main()
